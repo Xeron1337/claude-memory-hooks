@@ -204,7 +204,9 @@ def main(argv):
         return 0
     if data.get("stop_hook_active"):
         return 0   # Claude is already answering our objection
-    hit = find_needless(questions(last_answer(data["transcript_path"])))
+    # The transcript is written with a delay and may lack this very answer, so the event's own copy goes first.
+    text = data.get("last_assistant_message") or last_answer(data["transcript_path"])
+    hit = find_needless(questions(text))
     if hit and not objected_before(sid, hit[0]):
         print(json.dumps({"decision": "block", "reason": message(hit)}))
     return 0

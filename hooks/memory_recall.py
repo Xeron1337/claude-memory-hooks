@@ -25,6 +25,8 @@ MAX_DF = 8           # a word found only in note BODIES counts if at most this m
 HEAD_CHARS = 600     # start of the prose, read as the note's own summary
 W_NAME, W_HEAD = 5.0, 2.0   # a word in the file name means the note is about it
 SCORE_FLOOR = 0.8
+MAX_WORDS = 40       # a pasted page has hundreds of words; the longest ones carry the topic
+WORDS_PER_HIT = 12   # the longer the prompt, the more shared words it takes to be more than chance
 WORD = re.compile(r"[^\W_][\w-]{3,}", re.UNICODE)
 
 STOP = set("""
@@ -93,7 +95,8 @@ def words(prompt, synonyms):
 
 def has(word, text):
     """Word start, not any substring: `port` must not match `report`."""
-    return re.search(r"(?<![^\W_])" + re.escape(word), text) is not None
+    # The plain search first: it rejects almost every note and is many times faster than the pattern.
+    return word in text and re.search(r"(?<![^\W_])" + re.escape(word), text) is not None
 
 
 def find_matches(prompt, notes, synonyms=None):
@@ -102,7 +105,8 @@ def find_matches(prompt, notes, synonyms=None):
     prompt = re.sub(r"<(system-reminder|pasted_content)\b[^>]*>.*?</\1>", " ", prompt or "", flags=re.S)[:4000].strip()
     if len(prompt) < MIN_PROMPT or not notes:
         return []
-    toks = sorted(words(prompt, synonyms or {}))
+    toks = sorted(sorted(words(prompt, synonyms or {}), key=lambda w: (-len(w), w))[:MAX_WORDS])
+    need = max(2, len(toks) // WORDS_PER_HIT + 1)
     parts = {n: (re.sub(r"[-_]+", " ", n[:-3].lower()),) + split_note(t) for n, t in notes.items()}
     df = {t: sum(1 for p in parts.values() if has(t, p[0]) or has(t, p[2])) for t in toks}
     scored = []
@@ -111,7 +115,7 @@ def find_matches(prompt, notes, synonyms=None):
         in_head = {t for t in toks if has(t, head)} - in_name
         in_body = {t for t in toks if 0 < df[t] <= MAX_DF and has(t, content)} - in_name - in_head
         # One stray word in a body is a coincidence. A name hit, or two independent words, is a topic.
-        if not (in_name or len(in_head) >= 2 or (in_head and in_body) or len(in_body) >= 2):
+        if not (in_name and need == 2) and len(in_name) + len(in_head) + len(in_body) < need:
             continue
         damp = lambda t: min(1.0, float(MAX_DF) / max(df[t], 1))
         score = (W_NAME * sum(map(damp, in_name)) + W_HEAD * sum(map(damp, in_head))

@@ -117,6 +117,22 @@ class MemoryRecall(Base):
         p = "<pasted_content id=\"1\">backup rotation</pasted_content> translate it to French"
         self.assertEqual(self.context("memory_recall", {"prompt": p}), "")
 
+    def test_long_prompt_is_fast_and_needs_more_than_two_words(self):
+        for i in range(1500):
+            self.write("n%d.md" % i, note("n%d" % i, "x", "lorem ipsum %d " % i * 400))
+        filler = " ".join("filler%dword" % i for i in range(300))
+        start = time.time()
+        c = self.context("memory_recall", {"prompt": filler + " extraordinarily printer"})
+        self.assertLess(time.time() - start, 8)   # the installer gives the hook 10 seconds
+        self.assertEqual(c, "")
+
+    def test_two_chance_words_count_in_a_short_prompt_only(self):
+        self.write("shelf.md", note("shelf", "x", "extraordinarily heavyweight"))
+        pair = "extraordinarily heavyweight"
+        self.assertIn("shelf.md", self.context("memory_recall", {"prompt": pair}))
+        filler = " ".join("filler%dword" % i for i in range(38))
+        self.assertEqual(self.context("memory_recall", {"prompt": filler + " " + pair}), "")
+
     def test_synonyms_cross_languages(self):
         syn = self.write("syn.json", json.dumps({"резерв": ["backup"]}), folder=self.home)
         e = {"prompt": "проверь резервную копию"}
@@ -452,6 +468,10 @@ class AskRecall(Base):
         self.assertEqual(out["decision"], "block")
         self.assertIn("seat-preference.md", out["reason"])
         self.assertEqual(self.stop(self.Q), "")
+
+    def test_answer_missing_from_a_late_transcript(self):
+        out = self.stop("Looking for fares.", last_assistant_message=self.Q)
+        self.assertEqual(out["decision"], "block")
 
     def test_question_tool_is_denied(self):
         out = self.hook("ask_recall_gate", {"hook_event_name": "PreToolUse", "tool_name": "AskUserQuestion",
