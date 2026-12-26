@@ -70,7 +70,7 @@ Good first set: `memory_recall`, `session_resume`, `memory_index_check`. None of
 - **Live runs.** In a real Claude Code session (2.1.358, macOS) we saw the installer's settings load and `memory_recall` fire. The other nine were run as separate processes with the JSON that the hook documentation describes, not inside a live session.
 - **These are rewrites.** We use longer versions of these hooks every day, tied to our own setup. This repository holds the mechanism, rewritten in English, and has not been through months of use itself.
 - **Usefulness.** We have not measured how often a hint changes what the agent does, or how often a hint is wrong.
-- **Review.** Models from OpenAI and Google read the first version and both rejected it. We fixed the bugs they found; they have not reviewed the fixed version.
+- **Review.** Models from four other vendors read the first version. Three rejected it (OpenAI, Google, Moonshot), one accepted it (Qwen). We fixed the bugs they found; nobody has reviewed the fixed version yet.
 - **Speed.** Measured once, on one machine: see [memory_recall](docs/memory_recall.md).
 
 ## Tests
@@ -79,7 +79,7 @@ Good first set: `memory_recall`, `session_resume`, `memory_index_check`. None of
 python3 -m unittest discover -s tests
 ```
 
-61 tests run each hook as a process in a temporary home folder and touch none of your files. We also broke the code on purpose in 29 places, one at a time, and the tests noticed each one.
+62 tests run each hook as a process in a temporary home folder and touch none of your files. We also broke the code on purpose in 30 places, one at a time, and the tests noticed each one.
 
 ## Contributing
 

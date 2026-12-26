@@ -41,7 +41,7 @@ python3 install.py remove vault_recall --apply  # takes out this hook only
 ## Limits
 
 - It brings no search engine. The demo server counts shared words and reads all notes on each request; use it to try the hook, not for a big vault.
-- The first 1,000 characters of your prompt go to the server. A server on another computer is refused until you set `VAULT_RECALL_ALLOW_REMOTE=1`.
+- The first 1,000 characters of your prompt go to the server. A server on another computer is refused until you set `VAULT_RECALL_ALLOW_REMOTE=1`, and redirects are never followed.
 - The list of "task" phrases covers English and Russian only.
 - The wait is up to 3.5 s when the server hangs (`VAULT_RECALL_TIMEOUT`).
 

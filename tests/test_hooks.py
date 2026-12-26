@@ -156,6 +156,30 @@ class VaultRecall(Base):
         self.assertIn("router-setup", self.ask("the guest network is slow today", http_proxy="http://127.0.0.1:9",
                                                no_proxy=""))
 
+    def test_redirect_is_not_followed(self):
+        from http.server import BaseHTTPRequestHandler, HTTPServer
+        target = self.url
+
+        class Redirect(BaseHTTPRequestHandler):
+            """Sends every request on to the working demo server."""
+
+            def do_GET(self):
+                self.send_response(302)
+                self.send_header("Location", target + "?q=guest+network")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        s = HTTPServer(("127.0.0.1", 0), Redirect)
+        threading.Thread(target=s.serve_forever, daemon=True).start()
+        self.addCleanup(s.server_close)
+        self.addCleanup(s.shutdown)
+        _, out, _ = self.hook("vault_recall", {"prompt": "how do we set up the guest network"},
+                              VAULT_RECALL_URL="http://127.0.0.1:%d/api" % s.server_port)
+        self.assertNotIn("hookSpecificOutput", out)
+        self.assertIn("302", out["systemMessage"])
+
     def test_remote_host_needs_consent(self):
         sys.path.insert(0, os.path.join(ROOT, "hooks"))
         import vault_recall

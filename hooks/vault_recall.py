@@ -67,12 +67,20 @@ def endpoint():
     return None
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Refuse redirects: a local server could pass the prompt on to a computer nobody allowed."""
+
+    def redirect_request(self, *args):
+        """None makes urllib report the redirect as an error."""
+        return None
+
+
 def fetch(url, query):
     """Top hits. The query is cut: a pasted log would only blur the search and overflow the URL."""
     url += ("&" if "?" in url else "?") + "q=" + urllib.parse.quote_plus(query[:1000])
     local = urllib.parse.urlsplit(url).hostname in LOCAL
     # A corporate proxy must not receive prompts that were meant for this machine.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({})) if local else urllib.request.build_opener()
+    opener = urllib.request.build_opener(NoRedirect, *([urllib.request.ProxyHandler({})] if local else []))
     with opener.open(url, timeout=float(os.environ.get("VAULT_RECALL_TIMEOUT") or 3.5)) as r:
         hits = json.loads(r.read().decode("utf-8")).get("hits") or []
     floor = os.environ.get("VAULT_RECALL_MIN_SCORE")
