@@ -97,6 +97,17 @@ class MemoryRecall(Base):
         self.assertNotIn("printer", c)
         self.assertNotIn("MEMORY.md", c)
 
+    def test_common_text_does_not_hide_a_note_named_after_the_topic(self):
+        for i in range(300):
+            self.write("entry-%d.md" % i, "The router is online.")
+        event = {"prompt": "restart the router tonight"}
+        self.assertEqual(self.context("memory_recall", event), "")
+        self.write("router.md", "Power cycle instructions.")
+        c = self.context("memory_recall", event)
+        self.assertIn("router.md", c)
+        self.assertNotIn("entry-", c)
+        self.assertEqual(self.context("memory_recall", {"prompt": "check the entry tonight"}), "")
+
     def test_silent_when_unrelated_or_short(self):
         for p in ("what is the capital of Peru?", "ok", "backup"):
             self.assertEqual(self.context("memory_recall", {"prompt": p}), "", p)
