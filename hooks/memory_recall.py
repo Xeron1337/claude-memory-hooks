@@ -108,7 +108,13 @@ def find_matches(prompt, notes, synonyms=None):
     toks = sorted(sorted(words(prompt, synonyms or {}), key=lambda w: (-len(w), w))[:MAX_WORDS])
     need = max(2, len(toks) // WORDS_PER_HIT + 1)
     parts = {n: (re.sub(r"[-_]+", " ", n[:-3].lower()),) + split_note(t) for n, t in notes.items()}
+    # A word common in the prose can still identify a single file by name.
+    name_df = {t: sum(1 for title, _, _ in parts.values() if has(t, title)) for t in toks}
     df = {t: sum(1 for p in parts.values() if has(t, p[0]) or has(t, p[2])) for t in toks}
+
+    def damp(hits, counts):
+        return sum(min(1.0, MAX_DF / counts[t]) for t in hits)
+
     scored = []
     for name, (title, head, content) in parts.items():
         in_name = {t for t in toks if has(t, title)}
@@ -117,8 +123,7 @@ def find_matches(prompt, notes, synonyms=None):
         # One stray word in a body is a coincidence. A name hit, or two independent words, is a topic.
         if not (in_name and need == 2) and len(in_name) + len(in_head) + len(in_body) < need:
             continue
-        damp = lambda t: min(1.0, float(MAX_DF) / max(df[t], 1))
-        score = (W_NAME * sum(map(damp, in_name)) + W_HEAD * sum(map(damp, in_head))
+        score = (W_NAME * damp(in_name, name_df) + W_HEAD * damp(in_head, df)
                  + sum(1.0 / max(df[t], 1) for t in in_body))
         if score >= SCORE_FLOOR:
             order = sorted(in_name) + sorted(in_head) + sorted(in_body)
